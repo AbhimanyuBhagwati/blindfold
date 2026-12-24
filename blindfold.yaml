@@ -1,0 +1,45 @@
+# Blindfold settings. Every key is optional; these are the defaults.
+# Environment overrides: BLINDFOLD_HOME, BLINDFOLD_PG_PORT, BLINDFOLD_PG_DSN, BLINDFOLD_AGENT_MODE,
+# OLLAMA_HOST, BLINDFOLD_OLLAMA_MODEL.
+
+home: .blindfold            # runtime data: Postgres cluster, Delta tables, fakesnow files, control plane
+pg_port: 55432              # private Postgres cluster port (127.0.0.1 only)
+# pg_dsn: postgresql://blindfold:blindfold@127.0.0.1:55433/shop   # use docker-compose.yml instead
+
+agent:
+  mode: auto                # auto (a local Ollama model when ready, else heuristic) | ollama | claude | heuristic
+                            # auto never picks a paid API: Claude runs only with mode: claude / --agent claude
+  max_turns: 16             # model turns per episode (every engine)
+  max_tool_calls: 30        # operations per episode (every engine)
+  # Claude only:
+  model: claude-opus-5-5
+  effort: medium            # low | medium | high | xhigh | max
+  max_tokens: 16000
+  max_episode_cost_usd: 2.0
+  refusal_fallback: true    # server-side fallbacks ("default") on a refusal
+  thinking_display: summarized
+
+ollama:                     # the free local engine: any open-weight model with tool calling
+  url: http://127.0.0.1:11434
+  model: qwen3.6:35b        # `ollama list` / `ollama show MODEL` (needs the "tools" capability)
+  think: true               # true | false, or low | medium | high for models with levels
+  num_ctx: 32768            # context window per request; older tool results are trimmed when it fills up
+  num_predict: 8192         # cap per response
+  keep_alive: 30m           # keep the model loaded between episodes
+  timeout_s: 600
+  options: {}               # extra Ollama options, e.g. {temperature: 0.6}
+
+anomaly:
+  min_baseline: 3           # published batches before anomaly checks start
+  window: 6
+  volume_low: 0.3
+  volume_high: 4.0
+  mean_ratio: 8.0
+  null_jump: 0.25
+
+policy:
+  require_approval: [rollback_dataset]   # always parked for a human (loosening changes are gated anyway)
+  max_quarantine_rate: 0.2
+
+# routes:                   # event type -> playbook:<name> | agent:<role>
+#   anomaly.detected: agent:quality_steward

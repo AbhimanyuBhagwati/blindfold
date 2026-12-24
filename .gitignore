@@ -1,0 +1,23 @@
+# local runtime data (Postgres cluster, Delta tables, Snowflake files, control plane)
+.blindfold/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# local environment and secrets
+.env
+.env.*
+
+# editor, agent and OS files
+.claude/
+.idea/
+.vscode/
+.DS_Store

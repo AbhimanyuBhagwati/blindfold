@@ -1,0 +1,16 @@
+# Optional: run the operational Postgres in Docker instead of the private local cluster.
+#   docker compose up -d
+#   export BLINDFOLD_PG_DSN="postgresql://blindfold:blindfold@127.0.0.1:55433/shop"
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: blindfold
+      POSTGRES_PASSWORD: blindfold
+      POSTGRES_DB: shop
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - blindfold-pg:/var/lib/postgresql/data
+volumes:
+  blindfold-pg:

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blindfold</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #151a21; --panel2: #1b222b; --line: #283240; --text: #e6edf3; --muted: #8b98a8;
+    --green: #3fb950; --amber: #d29922; --red: #f85149; --blue: #58a6ff; --violet: #bc8cff; --teal: #39c5cf;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont,
+         "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--line);
+           position: sticky; top: 0; background: rgba(14,17,22,.94); backdrop-filter: blur(6px); z-index: 5; }
+  .brand { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+  .brand span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .brand, .clock { white-space: nowrap; }
+  .clock { font-family: var(--mono); color: var(--teal); font-size: 13px; }
+  .kpis { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px;
+         color: var(--muted); }
+  .kpi b { color: var(--text); font-size: 14px; margin-right: 4px; }
+  .kpi.warn b { color: var(--amber); } .kpi.bad b { color: var(--red); }
+  main { padding: 18px 22px 40px; display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
+            min-width: 0; }
+  section.full { grid-column: 1 / -1; }
+  h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+       font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .mapwrap { overflow-x: auto; }
+  .map { min-width: 1060px; display: grid; grid-template-columns: 1.35fr 24px 1fr 24px 1.25fr 24px 1.2fr; align-items: stretch; gap: 8px 0; }
+  .map .hdr { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 0 4px 2px; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: var(--line); font-size: 16px; }
+  .node { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+  .node .t { font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .node .s { color: var(--muted); font-size: 12px; font-family: var(--mono); white-space: nowrap; overflow: hidden;
+             text-overflow: ellipsis; }
+  .plat { font-size: 10.5px; padding: 1px 6px; border-radius: 10px; font-weight: 600; letter-spacing: .02em; }
+  .p-postgres { background: #1f3b5c; color: #9ccaff; } .p-snowflake { background: #123c4a; color: #7fdcff; }
+  .p-databricks { background: #4a2216; color: #ffad8a; } .p-files { background: #2d2d1a; color: #e6d77a; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 10px; font-weight: 600; }
+  .ok { background: rgba(63,185,80,.15); color: var(--green); } .held { background: rgba(210,153,34,.16); color: var(--amber); }
+  .bad { background: rgba(248,81,73,.15); color: var(--red); } .info { background: rgba(88,166,255,.14); color: var(--blue); }
+  .vio { background: rgba(188,140,255,.15); color: var(--violet); }
+  .gold { display: flex; flex-direction: column; gap: 8px; grid-row: span 5; min-width: 0; }
+  .gold .node .s { white-space: normal; }  /* a mart's source list wraps instead of stretching the column */
+  .reason { color: var(--amber); font-size: 12px; margin-top: 3px; }
+  .list { display: flex; flex-direction: column; gap: 8px; max-height: 470px; overflow: auto; padding-right: 4px; }
+  .item { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+  .item.click { cursor: pointer; } .item.click:hover { border-color: #3b4a5e; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .muted { color: var(--muted); } .mono { font-family: var(--mono); font-size: 12px; }
+  .sum { margin-top: 4px; color: #c9d4df; font-size: 13px; }
+  .grow { flex: 1; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+           padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+  button.go { border-color: rgba(63,185,80,.5); color: var(--green); } button.no { border-color: rgba(248,81,73,.5); color: var(--red); }
+  button:hover { filter: brightness(1.25); }
+  .empty { color: var(--muted); font-style: italic; padding: 6px 2px; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(760px, 96vw); background: var(--panel);
+            border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .18s ease;
+            z-index: 10; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; box-shadow: -20px 0 40px rgba(0,0,0,.45); }
+  .drawer .head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+  .drawer .body { padding: 14px 18px; overflow: auto; display: flex; flex-direction: column; gap: 9px; }
+  .tr { border-left: 3px solid var(--line); padding: 6px 10px; background: var(--panel2); border-radius: 0 6px 6px 0; }
+  .tr.thinking { border-color: var(--violet); } .tr.call { border-color: var(--blue); } .tr.res { border-color: #3b4a5e; }
+  .tr.err { border-color: var(--red); } .tr.pend { border-color: var(--amber); } .tr.end { border-color: var(--green); }
+  .tr.ev pre { max-height: calc(1.45em * 13); overflow: auto; }  /* a long event scrolls inside its block: 13 lines */
+  .tr.call .k { text-transform: none; letter-spacing: 0; font-family: var(--mono); color: var(--blue); }
+  .tr .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+  pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12px; color: #c9d4df; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 1600px) { .brand span { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">◐ Blindfold <span>metadata-only agents on a multi-platform ETL</span></div>
+  <div class="clock" id="clock">…</div>
+  <div class="kpis" id="kpis"></div>
+</header>
+<main>
+  <section class="full">
+    <h2>Pipeline <small class="muted">source → bronze (Delta) → silver (Delta) → gold (Snowflake)</small></h2>
+    <div class="mapwrap"><div class="map" id="map"></div></div>
+  </section>
+  <section>
+    <h2>Needs a human</h2>
+    <div class="list" id="human"></div>
+    <div class="note">Approving only records the decision; a running <span class="mono">blindfold run --watch</span>
+      (or the next <span class="mono">blindfold run</span>) executes it and re-runs the held batch.</div>
+  </section>
+  <section>
+    <h2>Agent episodes <small class="muted">click for the transcript</small></h2>
+    <div class="list" id="episodes"></div>
+  </section>
+  <section>
+    <h2>Events</h2>
+    <div class="list" id="events"></div>
+  </section>
+  <section>
+    <h2>Pipeline definition changes <small class="muted">versioned specs written by agents</small></h2>
+    <div class="list" id="specs"></div>
+  </section>
+</main>
+<div class="drawer" id="drawer">
+  <div class="head"><b id="dtitle" class="grow"></b><button onclick="closeDrawer()">close</button></div>
+  <div class="body" id="dbody"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const setHTML = (id, html) => { const el = $(id); if (el._html !== html) { el.innerHTML = html; el._html = html; } };
+const fmt = (n) => n == null ? "–" : Number(n).toLocaleString();
+const j = async (url, opts) => { const r = await fetch(url, opts); if (!r.ok) throw new Error(await r.text()); return r.json(); };
+const statusPill = { resolved: "ok", escalated: "held", no_action: "info", running: "info", failed: "bad", error: "bad",
+                     refused: "bad", budget_exhausted: "bad" };
+
+function node(title, sub, extra = "") {
+  return `<div class="node"><div class="t">${title}</div><div class="s">${sub}</div>${extra}</div>`;
+}
+
+function renderOverview(o) {
+  $("clock").textContent = o.sim_now ? `sim ${o.sim_now.replace("T", " ")} · hour ${o.tick}` : "not started";
+  const t = o.totals || {};
+  setHTML("kpis", [
+    `<div class="kpi"><b>${fmt(o.events)}</b>events</div>`,
+    `<div class="kpi"><b>${fmt(t.episodes)}</b>episodes${o.engines.length ? " · " + esc(o.engines.join("/")) : ""}</div>`,
+    `<div class="kpi"><b>${fmt(t.ops)}</b>operations</div>`,
+    `<div class="kpi"><b>$${(t.cost || 0).toFixed(2)}</b>API cost</div>`,
+    `<div class="kpi"><b>${fmt(o.spec_changes)}</b>spec changes</div>`,
+    `<div class="kpi ${o.pending_approvals ? "warn" : ""}"><b>${o.pending_approvals}</b>approvals</div>`,
+    `<div class="kpi ${o.open_incidents ? "bad" : ""}"><b>${o.open_incidents}</b>incidents</div>`,
+  ].join(""));
+  let html = `<div class="hdr">source</div><div></div><div class="hdr">bronze</div><div></div><div class="hdr">silver</div><div></div><div class="hdr">gold</div>`;
+  o.entities.forEach((e, i) => {
+    const src = e.source || {};
+    let state = `<span class="pill ok">flowing</span>`, reason = "";
+    if (e.paused) state = `<span class="pill bad">paused</span>`;
+    if (e.held.length) {
+      state = `<span class="pill held">${esc(e.held[0].status.replace("_", " "))}${e.held.length > 1 ? " +" + (e.held.length - 1) + " queued" : ""}</span>`;
+      reason = `<div class="reason">${esc(e.held[0].hold_reason || "")}</div>`;
+    }
+    if (e.stale) state += ` <span class="pill bad">stale</span>`;
+    const q = e.quarantine ? ` · quarantine ${fmt(e.quarantine.row_count)}` : "";
+    // a file landing zone has no table to count: its number is the files waiting to be ingested
+    const waiting = e.platform === "files" ? `${fmt(src.row_count)} file${src.row_count === 1 ? "" : "s"} waiting`
+                                           : `${fmt(src.row_count)} rows`;
+    html += node(`<span class="plat p-${e.platform}">${esc(e.platform)}</span>${esc(e.name)}`,
+                 esc(e.location), `<div class="s">${waiting}</div>`);
+    html += `<div class="arrow">→</div>`;
+    html += node(`bronze.${esc(e.name)}`, e.bronze ? `${fmt(e.bronze.row_count)} rows · v${esc(e.bronze.version)}` : "–");
+    html += `<div class="arrow">→</div>`;
+    html += node(`silver.${esc(e.name)} ${state}`,
+                 e.silver ? `${fmt(e.silver.row_count)} rows · v${esc(e.silver.version)}${q}` : "–",
+                 `<div class="s">contract v${esc(e.versions.contract)} · transform v${esc(e.versions.transform)}</div>` + reason);
+    if (i === 0) {
+      html += `<div class="arrow" style="grid-row: span 5">→</div><div class="gold">` + o.marts.map((m) => {
+        const last = m.last || {};
+        const pill = m.drift ? `<span class="pill bad">drift</span>` : last.status === "failed" ? `<span class="pill bad">failed</span>` : last.status ? `<span class="pill ok">publish #${esc(last.id)}</span>` : "";
+        return node(`<span class="plat p-snowflake">snowflake</span>${esc(m.name.toLowerCase())} ${pill}`,
+                    `${m.stats ? fmt(m.stats.row_count) + " rows · " : ""}from ${esc(m.depends_on.join(", "))}`);
+      }).join("") + `</div>`;
+    }
+  });
+  setHTML("map", html);
+}
+
+function renderHuman(approvals, incidents) {
+  const pend = approvals.filter((a) => a.status === "pending" || a.status === "approved");
+  const open = incidents.filter((i) => i.status === "open");
+  let html = pend.map((a) => `<div class="item"><div class="row"><span class="pill held">approval #${a.id}</span><b>${esc(a.op)}</b>
+      <span class="muted">${esc(a.params.entity || "")}</span><span class="grow"></span>
+      ${a.status === "pending" ? `<button class="go" onclick="decide(${a.id}, 'approve')">approve</button><button class="no" onclick="decide(${a.id}, 'reject')">reject</button>` : `<span class="pill info">approved · waiting for orchestrator</span>`}</div>
+      <div class="sum"><b>Why it needs you:</b> ${esc(a.why_gated)}</div>
+      <div class="sum muted"><b>Agent's reason:</b> ${esc(a.reason)}</div>
+      ${a.params.evidence ? `<div class="sum muted mono">dry run: would_publish=${esc(a.params.evidence.would_publish)} failed=${esc(JSON.stringify(a.params.evidence.failed_checks))}</div>` : ""}
+      <div class="muted mono">${esc(a.actor)} · ${esc(a.ts)}</div></div>`).join("");
+  html += open.map((i) => `<div class="item"><div class="row"><span class="pill ${i.severity === "high" || i.severity === "critical" ? "bad" : "held"}">incident #${i.id} · ${esc(i.severity)}</span>
+      <span class="pill vio">${esc(i.kind || "")}</span><b>${esc(i.title)}</b></div>
+      <details><summary>details · opened by ${esc(i.opened_by)}</summary><pre>${esc(i.details)}</pre></details></div>`).join("");
+  setHTML("human", html || `<div class="empty">Nothing is waiting for a human.</div>`);
+}
+
+function renderEpisodes(eps) {
+  setHTML("episodes", eps.map((e) => `<div class="item click" onclick="openEpisode(${e.id})">
+    <div class="row"><span class="pill ${statusPill[e.status] || "info"}">${esc(e.status)}</span><b>#${e.id} ${esc(e.role_title)}</b>
+      <span class="muted">${esc(e.event_type)} · ${esc(e.entity || "platform")}</span><span class="grow"></span>
+      <span class="muted mono">${esc(e.engine === "ollama" ? e.model : e.engine)} · ${e.tool_calls} ops${e.cost_usd ? " · $" + e.cost_usd.toFixed(3) : ""}</span></div>
+    <div class="sum">${esc(e.summary || "running…")}</div></div>`).join("") || `<div class="empty">No agent episodes yet.</div>`);
+}
+
+function renderEvents(evs) {
+  const cls = { done: "ok", failed: "bad", coalesced: "info", logged: "info", pending: "held", processing: "held" };
+  setHTML("events", evs.map((e) => `<div class="item"><div class="row"><span class="mono muted">#${e.id}</span>
+      <b>${esc(e.type)}</b><span class="muted">${esc(e.entity || "")}</span><span class="grow"></span>
+      <span class="pill ${cls[e.status] || "info"}">${esc(e.status)}</span><span class="muted mono">${esc(e.handler || "")}</span></div>
+      ${e.note ? `<div class="sum muted">${esc(e.note)}</div>` : ""}</div>`).join("") || `<div class="empty">No events yet.</div>`);
+}
+
+function renderSpecs(specs) {
+  setHTML("specs", specs.filter((s) => s.version > 1).map((s) => `<div class="item click" onclick="openSpec('${esc(s.entity)}','${esc(s.kind)}',${s.version})">
+      <div class="row"><b>${esc(s.entity)}</b><span class="pill ${s.kind === "contract" ? "vio" : "info"}">${esc(s.kind)} v${s.version}</span>
+      <span class="grow"></span><span class="muted mono">${esc(s.author)}</span></div>
+      <div class="sum muted">${esc(s.reason)}</div></div>`).join("") || `<div class="empty">No agent-made changes yet.</div>`);
+}
+
+async function refresh() {
+  try {
+    const [o, appr, inc, eps, evs, specs] = await Promise.all([
+      j("/api/overview"), j("/api/approvals"), j("/api/incidents"), j("/api/episodes"), j("/api/events"), j("/api/specs")]);
+    renderOverview(o); renderHuman(appr, inc); renderEpisodes(eps); renderEvents(evs); renderSpecs(specs);
+  } catch (err) { $("clock").textContent = "dashboard: " + err.message; }
+}
+
+async function decide(id, decision) {
+  if (decision === "reject" && !confirm(`Reject approval #${id}?`)) return;
+  await j(`/api/approvals/${id}/${decision}`, { method: "POST" });
+  refresh();
+}
+
+function trItem(t) {
+  const c = (x) => typeof x === "string" ? x : JSON.stringify(x, null, 1);
+  switch (t.type) {
+    case "event": return `<div class="tr ev"><div class="k">event</div><pre>${esc(t.text)}${t.payload ? "\n" + esc(c(t.payload)) : ""}</pre></div>`;
+    case "thinking": return `<div class="tr thinking"><div class="k">thinking</div><pre>${esc(t.text)}</pre></div>`;
+    case "thought": return `<div class="tr thinking"><div class="k">reasoning</div><pre>${esc(t.text)}</pre></div>`;
+    case "text": return `<div class="tr"><div class="k">assistant</div><pre>${esc(t.text)}</pre></div>`;
+    case "tool_use": return `<div class="tr call"><div class="k">→ ${esc(t.name)}</div><pre>${esc(c(t.input))}</pre></div>`;
+    case "tool_result": {
+      const k = t.status === "error" || t.status === "denied" ? "err" : t.status === "pending_approval" ? "pend" : "res";
+      const body = c(t.content);
+      return `<div class="tr ${k}"><details ${k !== "res" ? "open" : ""}><summary>← ${esc(t.name)}: ${esc(t.status)} (${body.length} chars)</summary><pre>${esc(body)}</pre></details></div>`;
+    }
+    case "end": return `<div class="tr end"><div class="k">finished · ${esc(t.status)}</div><pre>${esc(t.text)}</pre></div>`;
+    case "meta": return "";
+    default: return `<div class="tr"><div class="k">${esc(t.type)}</div><pre>${esc(t.text || c(t))}</pre></div>`;
+  }
+}
+
+async function openEpisode(id) {
+  const e = await j(`/api/episodes/${id}`);
+  $("dtitle").textContent = `Episode #${e.id} · ${e.role_title} · ${e.status}`;
+  const head = e.engine === "claude"
+    ? `<div class="row muted mono">${esc(e.model || "claude")} · ${e.turns} turns · ${e.tool_calls} ops ·
+       in ${fmt(e.input_tokens)} / out ${fmt(e.output_tokens)} / cache read ${fmt(e.cache_read_tokens)} · $${(e.cost_usd || 0).toFixed(4)}</div>`
+    : e.engine === "ollama"
+    ? `<div class="row muted mono">${esc(e.model || "ollama")} (local, free) · ${e.turns} turns · ${e.tool_calls} ops ·
+       prompt ${fmt(e.input_tokens)} (+${fmt(e.cache_read_tokens)} cached) / out ${fmt(e.output_tokens)} tokens</div>`
+    : `<div class="row muted mono">offline heuristic engine · ${e.tool_calls} ops</div>`;
+  const decisions = e.audit.filter((a) => a.decision !== "ok").map((a) => `<div class="mono"><span class="pill ${a.decision === "pending_approval" ? "held" : "bad"}">${esc(a.decision)}</span> ${esc(a.op)}: ${esc(a.error || a.reason || "")}</div>`).join("");
+  $("dbody").innerHTML = head + (decisions ? `<div class="item"><b>Policy decisions</b>${decisions}</div>` : "") + e.transcript.map(trItem).join("");
+  $("drawer").classList.add("open");
+}
+
+async function openSpec(entity, kind, version) {
+  const s = await j(`/api/specs/${encodeURIComponent(entity)}/${encodeURIComponent(kind)}/${version}`);
+  $("dtitle").textContent = `${entity} · ${kind} v${version}`;
+  $("dbody").innerHTML = `<div class="row muted mono">${esc(s.author)} · ${esc(s.created_at)}</div>
+    <div class="item"><b>Reason</b><div class="sum">${esc(s.reason)}</div></div>
+    <div class="tr call"><div class="k">diff vs v${version - 1}</div><pre>${esc(JSON.stringify(s.diff, null, 1))}</pre></div>
+    <div class="tr res"><details><summary>full spec</summary><pre>${esc(JSON.stringify(s.body, null, 1))}</pre></details></div>`;
+  $("drawer").classList.add("open");
+}
+
+function closeDrawer() { $("drawer").classList.remove("open"); }
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDrawer(); });
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
